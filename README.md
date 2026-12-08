@@ -7,7 +7,7 @@
 **Planning baseline:** 2026-12-08  
 **Target runtime:** RxJS 7.8.2 · TypeScript  
 **Status:** Agreed architectural direction; this plan does not assert milestone completion.  
-**Revision:** Behavioral Language adoption — seven agreed architectural enhancements (2026-12-08).
+**Revision:** Behavioral Language adoption and formal behavioral foundation (ADR-009, 2026-12-08).
 
 ## 1. Separation of planning and implementation
 
@@ -182,6 +182,113 @@ Each M01 sentence definition has a stable ID, literal template, reactive term, r
 Use the existing [canonical vocabulary](https://github.com/hansschenker/rxjs-vocabulary/tree/b3bf982dd375bf14e684d2f0c6307a3de7bcb695): 10 topologies, 11 families, 55 strategies, 15 parameterization categories. M01 implements this registry and the 13 sentence patterns; the first bounded parameter contracts cover dynamic concurrency projection. Extend other parameter schemas as support grows. M02 handles sentence composition and context; M03 builds the typed authored AST, renders Reactive Gherkin and uses the standard parser for import of the supported subset; M04 resolves evidence and unresolved policies. M08 connects Cucumber step definitions to RxJS TestScheduler fixtures and assertions. M09 exposes the interactive sentence selector and scenario composition experience. Cucumber executes steps sequentially, so reactive stimuli and observations must be arranged in a controlled virtual-time harness.
 
 The implementation is developed in [rxjs-agent](https://github.com/hansschenker/rxjs-agent), not this planning repository. Milestone completion requires verification and review, not just presence of code.
+
+### ADR-009 — Formal Behavioral Foundation of Reactive BDD
+
+**Decision (2026-12-08):** Adopt Mealy-style state transitions and time-aware event semantics as a formal behavioral foundation for Reactive BDD. This decision is named **Reactive Behavioral Semantics — From Human Intention to Reactive Computation**.
+
+#### Conceptual chain of abstraction
+
+```mermaid
+flowchart TD
+    B["Reactive BDD — Human-readable behavioral specification"]
+    M["Mealy State Machine — Formal behavioral semantics"]
+    R["Reactive Intention Model — Structured representation of intentions"]
+    X["RxJS Reactive Computation Model — Executable reactive workflow"]
+    B --> M --> R --> X
+```
+
+| Abstraction | Responsibility |
+| --- | --- |
+| Reactive BDD | Express expected behavior in clear, domain-specific language |
+| Mealy State Machine | Define local state-transition and output semantics |
+| Reactive Intention Model (RIM) | Represent normalized intentions, policies, domain bindings, evidence and unresolved decisions |
+| RxJS Reactive Computation Model | Realize the intended behavior through a lazy, composable workflow with explicit execution policies |
+
+This is a conceptual relationship, not a replacement for the intention transformation architecture in Section 2. Mealy-style semantics inform the Semantic Grammar, typed RIL behavioral AST and RIM; they do not introduce a separate compiler, runtime or mandatory intermediate package. Evidence-based resolution, Construction Grammar, Pipeline Plan, verification and explicit connection remain necessary.
+
+#### State, time and behavior
+
+| Reactive Gherkin | Behavioral meaning |
+| --- | --- |
+| Given | Context: current state, preconditions and guards |
+| When | Incoming event or stimulus: what triggers a reaction and when it occurs |
+| Then | Expected behavior: state transition, outgoing events, workflow policy or observable effect |
+| And / But | Extend or qualify the role of the most recent preceding Given, When or Then |
+
+Consecutive And clauses inherit the same grammatical role until a new primary keyword occurs. An And or But without an antecedent in the supported scenario subset produces a diagnostic. Grammatical inheritance alone does not specify conjunction of asynchronous sources, temporal ordering, simultaneity or a particular RxJS operator. Keep standard Gherkin syntax unchanged (ADR-008).
+
+A Mealy machine has a transition function T: S × E → S and an output function G: S × E → O. We generalize the local transition to permit zero or more outgoing event or action descriptions:
+
+```text
+f : S × E_in → S × O*
+f(currentState, incomingEvent) = (newState, outgoingEvents)
+```
+
+The next state becomes the current state for the next transition. An outgoing event is not a state transition or the execution of an external effect. A pure computation may produce event or action descriptions, which the surrounding workflow distributes to explicit effect consumers. The local transition is deterministic for given state and input when its domain functions are pure; the complete asynchronous workflow also depends on source ordering, scheduling, concurrency, lifetime and other policies.
+
+#### Time-aware reactive triggers
+
+Conceptually, Observable next notifications form an ordered, potentially infinite sequence of time-value pairs (t, a) within a connection. Completion, error and unsubscription are additional lifecycle events; timestamps need not be stored in the values, emissions can be synchronous, and a source need not emit periodically.
+
+Every supported reactive scenario must identify its trigger through When. It can be an explicit clock tick, a source emission, an external event, a derived domain event, a temporal boundary or a lifecycle notification. Examples include "When time ticks", "When the next value is emitted by [source]", and "When [process] completes". A domain event is already time-aware by its occurrence; requiring an explicit clock in every scenario would introduce unintended implementation constraints.
+
+In a recurring guarded workflow, each relevant incoming event initiates evaluation of the current context; if the guard holds, perform the specified transition and produce its outgoing descriptions. A Given can also describe initial setup or an existing connection rather than a guard reevaluated on every emission. The specification order (Given → When → Then) is distinct from the recurring evaluation order (receive event → check context → compute behavior). A trigger may be detected by a domain predicate during a clock-driven computation rather than requiring a separate Observable.
+
+#### Workflow, Computation and Effects
+
+Grammatical role and architectural responsibility are independent dimensions.
+
+| Responsibility | Question | Realization |
+| --- | --- | --- |
+| Workflow | When and under which execution policies? | Sources, RxJS operator composition, state accumulation, time, sharing, cancellation and lifecycle |
+| Computation | What domain value or state must be calculated? | Pure predicates, projections and transition functions supplied to operators |
+| Effects | What must happen in the environment? | Explicit adapters and consumers for rendering, sound, HTTP, persistence or other interactions |
+
+When always specifies a reactive stimulus, but detection of that stimulus may itself be a domain computation. Then can describe a computation, a workflow policy (for example supersession) or an externally observable effect. Do not equate Gherkin keywords with RxJS operators. Keep domain computations pure, make effect dependencies explicit, and distinguish an effect request from successful external execution.
+
+#### Illustrative scenario — Mario collects a coin
+
+```gherkin
+Feature: Coin collection
+
+  Scenario: Mario touches an available coin
+    Given a coin is available
+    When Mario touches the coin
+    Then Mario collects the coin
+    And Mario's score increases
+    And the collection sound is played
+```
+
+The domain-facing When may be realized by evaluating a collision predicate on each game tick. If the user explicitly requires tick-based detection, an execution-oriented scenario can specify "When time ticks" followed by "And Mario touches the coin" (the latter interpreted as a collision condition evaluated on the tick). Do not silently substitute polling for an event source if their behavior differs.
+
+| Element | Example |
+| --- | --- |
+| Current state | Mario's position, available coins and score |
+| Incoming event | Game tick (for the chosen tick-driven realization), with collision determined by a pure predicate |
+| New state | Remove the touched available coin and increase the score |
+| Outgoing event | CoinCollected(coinId) |
+| Effect | Consume CoinCollected and play collection sound |
+
+The workflow may use scan for the accumulated game state and explicit sharing for multiple consumers. Do not replay transient collection events merely to replay the current game state. The connection remains active after collection; removing the coin prevents subsequent ticks from collecting the same coin. Cancellation and effect lifetime remain explicit.
+
+Verification obligations include no collection without contact and availability, one score increase and one collection-event emission per collected coin, no recollection on later ticks, and a sound request for each collection event. Actual audio playback success requires separate adapter verification. These are proposed obligations, not executed tests.
+
+#### Integration with existing milestones
+
+| Milestone | Contribution |
+| --- | --- |
+| M01 — Semantic Vocabulary | Foundation for state, stimulus, output, timing and effect terms; retain the existing 13 templates as the bounded initial vocabulary |
+| M02 — Semantic Grammar | Interpret context, incoming events and consequences; normalize And/But inheritance; distinguish grammatical roles and architectural responsibilities; diagnose ambiguous temporal coordination |
+| M03 — RIL | Typed authored representation of contexts, stimuli and expected behavior, with domain references and standard Gherkin rendering |
+| M04 — RIM | Normalize and resolve supported intentions with evidence, policy choices and state-transition/output contracts where applicable |
+| M05–M07 — Construction | Select admissible realizations; compose and construct lazy workflows with pure domain bindings, explicit effects and execution policies |
+| M08 — Verification | Derive independent state-transition, output and temporal obligations; test using virtual time and applicable model-based methods |
+| M09 — Agent | Explain the trace from business-readable scenarios to verified behavior within supported scope |
+
+This decision does not add a milestone or declare existing implementation support for the illustrative sentences. Extending the M01 sentence registry and defining typed relationships are subsequent, reviewed implementation work. Reuse the existing [Mealy operator research](https://github.com/hansschenker/rxjs-operator-mealy-tuples) and [behavioral test derivation research](https://github.com/hansschenker/rxjs-mealy-to-testcase) as conceptual knowledge sources.
+
+**Given: State and context. When: Incoming event in time. Then: New state and outgoing behavior.**
 
 ## 4. Target implementation repository layout
 
