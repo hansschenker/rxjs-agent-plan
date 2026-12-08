@@ -68,7 +68,7 @@ Three architectural subsystems:
 - **Intention Engine:** RIL → evidence-based resolution → RIM. What behavior is required, and which evidence justifies each decision?
 - **Construction Engine:** RIM → Construction Grammar → Pipeline Plan → RxJS workflow. Which constructions preserve the required behavior?
 
-Reactive Gherkin is a readable view of the typed behavioral specification, not a separate parser or second language implementation. The semantic vocabulary registry is shared across interpretation and resolution; the construction registry references it without duplicating semantic definitions.
+Reactive Gherkin is the controlled user-facing view of the typed behavioral specification. Use the standard Gherkin parser when importing supported .feature files; do not implement a custom parser or second language. The user selects fixed intention sentences and parameterizes only the business placeholders (ADR-008). The semantic vocabulary registry is shared across interpretation and resolution; the construction registry references it without duplicating semantic definitions.
 
 Verification and traceability span every stage. The LLM interpretation is probabilistic; normalization, supported resolution rules, construction and applicable validation should be deterministic. Unresolved required behavior blocks construction until clarified or explicitly accepted as a documented assumption. Failed checks block acceptance; finite tests do not establish universal correctness.
 
@@ -146,12 +146,42 @@ Use stable identifiers for rules, scenarios, clauses, decisions, plan stages and
 
 #### Explicit non-goals
 
-- No separate Gherkin or EBNF parser, BDD engine, or competing Embedded DSL.
+- No custom Gherkin or EBNF parser, independent BDD engine, or competing Embedded DSL. Reuse the standard Gherkin parser and Cucumber in their respective roles.
 - No keyword-to-operator shortcuts, silent behavior-changing defaults, or duplicate semantic registries.
 - No unconstrained LLM operator-chain generation in place of the Construction Engine.
 - No claim that passing individual scenarios proves general temporal correctness.
 
 Source: [Foundational Analysis](https://github.com/hansschenker/rxjs-behavioral-language/blob/main/docs/analysis.md) and [Typed DSL Specification](https://github.com/hansschenker/rxjs-behavioral-language/blob/main/docs/typed-dsl.md). The source repository credits Hans Schenker and Microsoft 365 Copilot (GPT-5 reasoning model) for the initial analysis and design. This adoption adapts the concepts to the existing RxJS Agent architecture; the source is a design draft rather than verified executable code.
+
+### ADR-008 — Controlled Reactive Gherkin as the user-facing RIL
+
+**Decision (2026-12-08):** RIL has two representations: a user-facing controlled Reactive Gherkin representation and a canonical typed behavioral AST in TypeScript. Gherkin syntax remains unchanged; reactive semantics are supplied by fixed sentence patterns, not new keywords. Reuse the standard Gherkin parser for importing supported .feature files and Cucumber for scenario execution in M08. No custom parser or separate language implementation.
+
+The business user is offered only the predefined sentence choices, selects one, and fills in its placeholders. Sentence selection and parameterization preserve the fixed reactive language; scenario assembly and semantic validation are subsequent responsibilities.
+
+#### Intention Sentence Template v0.1
+
+- When [event] arrives
+- Then [source] emits [value]
+- Given [process] is active
+- Then [event] is ignored while [process] is active
+- Then [new process] supersedes [previous process]
+- Then [process] waits until [condition]
+- Then [process A] overlaps [process B]
+- Then [event] is ignored
+- When [duration] of silence elapses
+- When [process] completes
+- When [process] fails
+- Then [state] remembers [information]
+- Then [consumer] shares [execution] with [other consumer]
+
+**Select → Parameterize → Compose.**
+
+Each M01 sentence definition has a stable ID, literal template, reactive term, role (context, stimulus, outcome), placeholder schema, semantic meaning, canonical family/strategy hints and clarification notes. Derive the typed placeholder names from the template. Validate untrusted values at runtime; do not reinterpret substituted business text as an operator or new Gherkin step. These templates are the supported initial sublanguage, not an exhaustive grammar for all reactive behavior. In particular, a reactive phrase does not justify a strategy by itself.
+
+Use the existing [canonical vocabulary](https://github.com/hansschenker/rxjs-vocabulary/tree/b3bf982dd375bf14e684d2f0c6307a3de7bcb695): 10 topologies, 11 families, 55 strategies, 15 parameterization categories. M01 implements this registry and the 13 sentence patterns; the first bounded parameter contracts cover dynamic concurrency projection. Extend other parameter schemas as support grows. M02 handles sentence composition and context; M03 builds the typed authored AST, renders Reactive Gherkin and uses the standard parser for import of the supported subset; M04 resolves evidence and unresolved policies. M08 connects Cucumber step definitions to RxJS TestScheduler fixtures and assertions. M09 exposes the interactive sentence selector and scenario composition experience. Cucumber executes steps sequentially, so reactive stimuli and observations must be arranged in a controlled virtual-time harness.
+
+The implementation is developed in [rxjs-agent](https://github.com/hansschenker/rxjs-agent), not this planning repository. Milestone completion requires verification and review, not just presence of code.
 
 ## 4. Target implementation repository layout
 
@@ -205,19 +235,19 @@ Milestone numbering expresses development focus, not a strict waterfall. Prototy
 
 ### M01 — Semantic Vocabulary
 
-Define source, trigger, value, condition, transformation, state, coordination, concurrency, timing, cancellation, lifetime, recovery, sharing and effect concepts. Create the canonical semantic vocabulary registry using literal types and strategy-specific parameter schemas; derive family and strategy types from it where possible. Keep RxJS operator names out of the semantic registry.
+Define source, trigger, value, condition, transformation, state, coordination, concurrency, timing, cancellation, lifetime, recovery, sharing and effect concepts. Create the canonical semantic vocabulary registry using literal types and strategy-specific parameter schemas; derive family and strategy types from it where possible. Implement the 13 literal Intention Sentence Templates (ADR-008) with typed placeholders and runtime validation; preserve canonical identifiers and source version. Start with the four concurrency projection parameter contracts. Keep RxJS operator names out of the semantic registry.
 
 Acceptance: typed vocabulary, consistent terminology, representative scenarios and tests for supported alternatives. Test invalid family/strategy and parameter combinations; demonstrate that construction vocabulary references existing identifiers rather than redefining them.
 
 ### M02 — Semantic Grammar
 
-Define valid relationships between semantic elements. Use Reactive BDD to elicit business rules and concrete scenarios through policy-family questions. Define Reactive Gherkin clause semantics and diagnostics. Distinguish explicit requirements, ambiguities, inconsistent requirements, unsupported features and proposed defaults.
+Define valid relationships between semantic elements. Use Reactive BDD to elicit business rules and concrete scenarios through policy-family questions. Compose the selected M01 intention sentences into contextual scenarios without adding Gherkin syntax. Define Reactive Gherkin clause semantics and diagnostics. Distinguish explicit requirements, ambiguities, inconsistent requirements, unsupported features and proposed defaults.
 
 Acceptance: equivalent live-search expressions yield equivalent interpreted intentions. Given–When–Then scenarios identify context, stimulus and consequence. A requirement with unspecified concurrency returns alternatives and a business-facing question, not an operator choice. Preserve source references and scenario identifiers.
 
 ### M03 — RIL
 
-Create the TypeScript Embedded DSL with typed domain symbols, behavioral clauses, scenarios, rules, composition and strategy parameterization. The typed behavioral AST is the canonical authored representation; keep authored behavior separate from resolved decisions and keep operator names outside the intention-facing language. Render Reactive Gherkin from that AST without a separate parser.
+Create the TypeScript Embedded DSL with typed domain symbols, behavioral clauses, scenarios, rules, composition and strategy parameterization. The typed behavioral AST is the canonical authored representation; keep authored behavior separate from resolved decisions and keep operator names outside the intention-facing language. Render Reactive Gherkin from that AST and use the standard Gherkin parser when importing the supported subset.
 
 Acceptance: valid expressions type-check, invalid relationships fail type-level tests, and generated/untrusted input has a runtime validation boundary. Test context/stimulus/outcome clause classes and require at least one stimulus and consequence per scenario. Demonstrate readable Gherkin rendering without loss of supported behavioral meaning.
 
@@ -247,13 +277,13 @@ Acceptance: deterministically construct the Live Search workflow without implici
 
 ### M08 — Verification Engine
 
-Combine type checks, runtime validation, TestScheduler tests, property-based and model-based tests as appropriate. Derive representative test cases and obligations from typed behavioral scenarios, state-transition specifications and temporal requirements. Use domain-facing observations as independent behavioral expectations, not merely the selected operator as its own oracle.
+Combine type checks, runtime validation, TestScheduler tests, property-based and model-based tests as appropriate. Integrate standard Cucumber with reusable reactive step definitions, virtual-time fixtures and traceable assertions. Derive representative test cases and obligations from typed behavioral scenarios, state-transition specifications and temporal requirements. Use domain-facing observations as independent behavioral expectations, not merely the selected operator as its own oracle.
 
 Acceptance: check representative cancellation, ordering, completion, error and sharing requirements; identify checked and unchecked obligations. Trace tests and results to originating requirements, including negative cases. Tests are evidence, not a universal proof.
 
 ### M09 — RxJS Agent
 
-Integrate Reactive BDD discovery, interpretation, formalization, evidence-based resolution, normalization, planning, construction and verification. Show business rules, rendered Reactive Gherkin, assumptions, evidence, RIM, Pipeline Plan, realization, trace links and diagnostics in the Explorer. Keep execution an explicit boundary.
+Integrate Reactive BDD discovery, interpretation, formalization, evidence-based resolution, normalization, planning, construction and verification. Show business rules, rendered Reactive Gherkin, assumptions, evidence, RIM, Pipeline Plan, realization, trace links and diagnostics in the Explorer. Start the user experience with a simple selector of the 13 intention sentences and editable business placeholders. Keep execution an explicit boundary.
 
 Acceptance: demonstrate the supported full path on multiple business scenarios, including an ambiguous intention that requires clarification before construction. Explain each selected realization back to the business rule and show verification evidence and limitations. Document scope, pass CI and release a coordinated version when ready.
 
@@ -399,8 +429,10 @@ These are intended knowledge sources, not verified statements of implementation 
 | npm workspaces | Modular package management |
 | TypeScript | Embedded DSL, static constraints, construction |
 | RxJS 7.8.2 | Reactive Computation Model |
-| Vitest | Automated verification |
+| Vitest | Automated behavioral verification (M01 bootstrap may use Node's built-in test runner) |
 | RxJS TestScheduler | Deterministic virtual-time verification |
+| Gherkin parser | Standard syntax and AST for supported specification import |
+| Cucumber | Scenario execution with reactive steps and TestScheduler integration |
 | fast-check | Property-based and model-based verification |
 | Vite | Interactive Agent Explorer |
 | VitePress | Architecture and educational documentation |
@@ -413,7 +445,7 @@ These are planned implementation tools; rxjs-agent-plan remains documentation-on
 
 1. Inspect the existing rxjs-agent implementation and relevant knowledge repositories.
 2. Establish or adapt workspace and package boundaries without discarding existing work.
-3. Specify the canonical semantic vocabulary and a minimal typed RIL behavioral AST for Live Search; render the scenario as Gherkin.
+3. Review the initial M01 canonical registry and 13 Intention Sentence Templates, then specify the minimal typed RIL behavioral AST for Live Search; render the scenario as Gherkin.
 4. Prototype evidence-based resolution, normalized RIM, a typed Pipeline Plan and a lazy construction; check latest-only behavior with virtual-time tests.
 5. Exercise ambiguity preservation and a duplicate-checkout scenario; demonstrate rule-to-verification traceability.
 6. Refine contracts and proceed through M01/M02 in small reviewed increments. Expand the supported strategies only after the minimal vertical slice is sound.
