@@ -7,7 +7,7 @@
 **Planning baseline:** 2026-12-08  
 **Target runtime:** RxJS 7.8.2 · TypeScript  
 **Status:** Agreed architectural direction; this plan does not assert milestone completion.  
-**Revision:** Behavioral Language adoption and formal behavioral foundation (ADR-009, 2026-12-08).
+**Revision:** The Composition of Reactive Behavior (ADR-010, 2026-12-08); retains the behavioral foundation of ADR-009.
 
 ## 1. Separation of planning and implementation
 
@@ -289,6 +289,123 @@ Verification obligations include no collection without contact and availability,
 This decision does not add a milestone or declare existing implementation support for the illustrative sentences. Extending the M01 sentence registry and defining typed relationships are subsequent, reviewed implementation work. Reuse the existing [Mealy operator research](https://github.com/hansschenker/rxjs-operator-mealy-tuples) and [behavioral test derivation research](https://github.com/hansschenker/rxjs-mealy-to-testcase) as conceptual knowledge sources.
 
 **Given: State and context. When: Incoming event in time. Then: New state and outgoing behavior.**
+
+### ADR-010 — The Composition of Reactive Behavior
+
+**Decision (2026-12-08):** Adopt behavior-first semantic composition as a foundation for operator discovery and construction. Derive specialized reactive operators from fundamental Reactive Elements instead of treating operator names as an independent vocabulary to memorize or search. The **Operator Periodic System (OPS)** exposes this structure to both RxJS users and the Agent.
+
+ADR-009 establishes how reactive behavior is described and formally specified; ADR-010 establishes how reactive behavior is derived and composed. It refines ADR-003 without replacing the canonical topology, family, strategy and parameterization hierarchy or the intention transformation architecture in Section 2.
+
+#### Reactive Elements and Reactive Compounds
+
+| Concept | Responsibility |
+| --- | --- |
+| Reactive Element — Family | Base behavior: what the transformation does |
+| Reactive Element — Suffix | Use-case-specific behavioral strategy: how the base behavior is controlled or specialized |
+| Reactive Element — Option | Further behavioral specialization; part of the name, not a configuration property |
+| Reactive Compound | A semantically valid combination of Reactive Elements with one distinct behavioral contract |
+| Reactive Operator | A Reactive Compound parameterized with concrete values, domain functions, control Observables or scheduling dependencies; or a parameterized computational primitive |
+| Reactive Semantic Vocabulary | Meaning and stable identifiers of the reusable semantic concepts |
+| Reactive Semantic Grammar | Rules, constraints and valid combinations of those concepts |
+| Reactive Semantic Matrix | Structural representation of the permitted combinations |
+| Operator Periodic System (OPS) | Human- and Agent-facing navigation, discovery and explanation of Reactive Compounds |
+
+```text
+Reactive Compound = Family + Suffix + Option
+Operator name     = canonical name of the Reactive Compound
+
+Analyze the use case
+  -> Identify the base behavior (Family)
+  -> Identify the use-case-specific strategy (Suffix)
+  -> Identify any further specialization (Option)
+  -> Validate the combination
+  -> Derive the canonical operator name
+  -> Parameterize the operator
+```
+
+An Option is omitted when the Family and Suffix fully determine the contract; a canonical option token or ordered sequence of tokens can express multiple independent specializations when necessary. The four atomic computational operators map, filter, scan and reduce are exceptions to the compound naming rule.
+
+The naming Family is the base-behavior verb, not necessarily the same classification level as one of the existing 11 canonical policy families. Family, Suffix and Option tokens reference the canonical semantic identifiers and strategy constraints. They do not create a competing semantic registry. The mapping between the canonical vocabulary and the naming grammar must be explicit.
+
+#### Behavior first — names last
+
+**One canonical operator name per distinct normalized behavioral contract within the supported naming grammar.** Each non-primitive operator name expresses its Family, Suffix and any required Option. Names are results of semantic analysis, not its starting point.
+
+Behavioral selection belongs in the name; function arguments parameterize the selected behavior. Do not expose public operator configuration objects, behavioral boolean switches or ambiguous overloads that select different contracts. Domain records and internal typed representations (including RIL, RIM and Pipeline Plan) are not prohibited by this decision. Native RxJS configuration objects may remain encapsulated in implementation adapters. No change to the RxJS 7.8.2 library itself is required.
+
+Each contract must define the relevant input and output topology, value and cardinality, triggers, state, temporal boundaries, concurrency, cancellation, sharing, error and completion semantics. Arguments specialize that contract, and explicit scheduling and control-source dependencies remain inspectable. A short semantic name is not a substitute for a behavioral specification.
+
+The Agent must resolve intended behavior from scenario evidence before deriving a name. Required unresolved policies produce diagnostics; do not invent a default merely to obtain a name. A valid compound name does not by itself prove that an implementation exists or that it is compatible with the surrounding workflow.
+
+The number of specialized operators may increase. This is intentional: the measure of conceptual complexity is the number of fundamental semantic concepts and their combination rules, not the number of derived names.
+
+#### Operator Periodic System (OPS)
+
+The chemical analogy distinguishes reusable elements from the compounds formed by combining them. The OPS is a navigable, generative semantic classification, not a claim of a literal periodic law. It helps developers anticipate a specialized operator they have never encountered, and helps the Agent derive it using the same knowledge.
+
+| Use-case intention | Family | Suffix | Option | Derived operator (illustrative) |
+| --- | --- | --- | --- | --- |
+| Retain five incoming values, then terminate | take | N | — | takeN(5) |
+| Suppress the first five incoming values | skip | N | — | skipN(5) |
+| Batch incoming values in groups of five | buffer | N | — | bufferN(5) |
+| Batch incoming values every second | buffer | Time | — | bufferTime(1000) |
+| Close each batch when an external control emits | buffer | Signal | — | bufferSignal(boundary$) |
+| Emit the first value and suppress subsequent values during a one-second interval | throttle | Time | Leading | throttleTimeLeading(1000) |
+| Retain the latest pending value and emit at the interval boundary | throttle | Time | Trailing | throttleTimeTrailing(1000) |
+| Replay one value with active-source reference counting | share | ReplayN | RefCount | shareReplayNRefCount(1) |
+
+These names are illustrative normalized construction vocabulary, not a claim that each function already exists in RxJS or rxjs-agent. For example, bufferN(5) can realize native bufferCount(5), which emits a final nonempty partial batch on successful completion. If the domain requires only full batches, the Agent must resolve that distinct behavior before deriving a realization. Cancellation does not flush an unfinished buffer. Likewise, the share replay contract must specify cache lifetime and terminal reset behavior independently of active connection lifetime.
+
+The OPS must distinguish valid supported compounds, valid but not yet implemented compounds, and invalid or undefined combinations. For instance, buffer + N is meaningful; take + N + RefCount is not a valid compound in the proposed grammar. A grammar entry is not admitted solely because its name can be concatenated. Each supported entry has a canonical name, typed signature, contract, semantic identifiers, admissible realizations and verification obligations.
+
+#### Three levels of composition
+
+| Level | Composition | Result |
+| --- | --- | --- |
+| I — Semantic Composition | Reactive Elements (Family + Suffix + Option) | Reactive Compound |
+| II — Functional Composition | Parameterized reactive operators | Reactive Workflow |
+| III — Architectural Composition | Reactive workflows with explicit ports and dependencies | Reactive Application |
+
+```mermaid
+flowchart TD
+    E["Reactive Elements — Family + Suffix + Option"] -->|"Semantic Composition"| C["Reactive Compound — one behavioral contract"]
+    C -->|"Parameterization"| O["Reactive Operators"]
+    O -->|"Functional Composition"| W["Reactive Workflow"]
+    W -->|"Architectural Composition"| A["Reactive Application"]
+    A --> V["Verification of required behavior"]
+    V -->|"Accepted within supported scope"| X["Explicit connection — Reactive Computation"]
+```
+
+All construction levels describe behavior without connecting to the runtime. Execution of the described Observable workflow begins through explicit connection. Domain computations remain separate from reactive execution policies, and external effects are realized through explicit adapters and consumers. A valid local compound does not guarantee a valid global workflow; Construction Grammar must validate composition, topology, ordering, cancellation, lifetime and sharing.
+
+#### Integration with the existing roadmap
+
+| Milestone | Contribution of ADR-010 |
+| --- | --- |
+| M01 — Semantic Vocabulary | Define reusable Reactive Elements using canonical semantic identifiers; retain the existing bounded Intention Sentence Templates. Keep concrete operator names outside the semantic registry. |
+| M02 — Semantic Grammar | Interpret intentions and define valid relationships among behavioral concepts; diagnose missing, conflicting or unsupported specializations. |
+| M03 — RIL | Preserve the authored intention and typed behavioral specification without requiring the business user to select an operator. |
+| M04 — RIM | Represent resolved behavioral choices, parameters, evidence and unresolved decisions independently of generated names. |
+| M05 — Construction Vocabulary | Derive canonical Reactive Compound names and typed signatures from admissible semantic combinations; link to native RxJS realizations and contracts. |
+| M06 — Construction Grammar | Validate functional and architectural composition of parameterized operators and workflows in the Pipeline Plan. |
+| M07 — Construction Engine | Realize the validated plan as lazy RxJS 7.8.2 workflows; encapsulate native configuration objects behind specialized functional interfaces. |
+| M08 — Verification Engine | Verify local behavioral contracts and global workflow obligations independently of the generated name, using types, virtual-time traces and applicable model-based tests. |
+| M09 — Agent | Expose the Operator Periodic System in the Explorer for intention-driven operator discovery, navigation, explanation and traceability. |
+
+Acceptance criteria for this direction: a supported, fully resolved semantic combination deterministically derives its canonical name; invalid or unsupported combinations are diagnosed; equivalent normalized contracts do not produce competing canonical names; public specialized operator APIs expose parameterization rather than behavioral configuration; each admitted realization links to its contract and evidence; and local and global behavior are tested separately. Use the existing TypeScript Embedded DSL approach (ADR-002), not a separate parser or compiler.
+
+This decision adds no milestone, package or repository. It is an architectural contract, not an assertion that the OPS, naming grammar or adapters have been implemented or verified. Extend the supported vocabulary incrementally through reviewed implementation work.
+
+> **The Composition of Reactive Behavior**
+>
+> Reactive Elements are learned.  
+> Reactive Compounds are derived.  
+> Reactive Operators are parameterized.  
+> Reactive Workflows are composed.  
+> Reactive Applications are assembled.  
+> Reactive Computations are verified and connected.
+
+**Learn the elements, not every compound. Understand the behavior, and let the operator emerge.**
 
 ## 4. Target implementation repository layout
 
