@@ -6,7 +6,8 @@
 **Implementation repository:** [rxjs-agent](https://github.com/hansschenker/rxjs-agent)  
 **Planning baseline:** 2026-12-08  
 **Target runtime:** RxJS 7.8.2 · TypeScript  
-**Status:** Agreed architectural direction; this plan does not assert milestone completion.
+**Status:** Agreed architectural direction; this plan does not assert milestone completion.  
+**Revision:** Behavioral Language adoption — seven agreed architectural enhancements (2026-12-08).
 
 ## 1. Separation of planning and implementation
 
@@ -21,36 +22,55 @@ The planning repository is documentation-only. The implementation repository is 
 
 ## 2. Mission and intention transformation architecture
 
-The RxJS Agent translates a business intention into a semantically correct, composable and executable reactive workflow. The Agent should not invent operator chains directly from natural language; it should progressively formalize intention and construct workflows from explicit knowledge.
+The RxJS Agent translates a business intention into a semantically correct, composable and executable reactive workflow. The Agent should not invent operator chains directly from natural language; it should discover behavior, formalize intention, justify semantic decisions with evidence, and construct workflows from explicit knowledge. Every realization must be traceable to the originating business requirement and its verification obligations.
 
 ```mermaid
 flowchart TD
-    B["Business Language — Express intention"] --> S["Semantic Grammar — Interpret intention"]
-    S --> RIL["RIL — Formalize intention"]
-    RIL --> RIM["RIM — Represent intention"]
-    RIM --> CG["Construction Grammar — Realize intention"]
-    CG --> W["Constructed RxJS workflow"]
-    RIM --> V["Verification — Check intended behavior"]
+    B["Business Language — Express intention"] --> D["Reactive BDD — Discover intention"]
+    D --> S["Semantic Grammar — Interpret intention"]
+    S --> RIL["RIL — Formalize intention / typed behavioral AST"]
+    RIL --> E["Evidence-based resolution — Justify decisions"]
+    E -->|"Unresolved behavior"| D
+    E -->|"Supported decisions"| RIM["RIM — Represent intention and provenance"]
+    SV["Canonical semantic vocabulary registry"] --> S
+    SV --> E
+    SV --> CV["Construction vocabulary registry"]
+    RIM --> CG["Construction Grammar — Determine admissible compositions"]
+    CV --> CG
+    CG --> P["Pipeline Plan — Represent construction decisions"]
+    P --> C["Construction Engine — Realize intention"]
+    C --> W["Constructed RxJS workflow"]
+    RIL --> V["Verification — Check intended behavior"]
+    RIM --> V
+    P --> V
     W --> V
-    V -->|"Accepted construction"| X["Explicit connection — Execute intention"]
+    V -->|"Diagnostics / failed obligations"| CG
+    V -->|"Accepted construction within supported scope"| X["Explicit connection — Execute intention"]
+    RIL --> G["Reactive Gherkin — Human-readable view"]
 ```
 
-| Layer | Responsibility | Output |
+| Layer / step | Responsibility | Output |
 | --- | --- | --- |
 | Business Language | Express | Informal business intention |
+| Reactive BDD | Discover | Business rules, scenarios, clarification questions |
 | Semantic Grammar | Interpret | Semantic elements, relationships, ambiguities |
-| RIL (Reactive Intention Language) | Formalize | Typed intention expression |
-| RIM (Reactive Intention Model) | Represent | Canonical, normalized intention model |
-| Construction Grammar | Realize | Valid composition rules and workflow construction |
-| RxJS Runtime | Execute | Observable workflow behavior after connection |
+| RIL (Reactive Intention Language) | Formalize | Typed behavioral AST, renderable as Reactive Gherkin |
+| Evidence-based resolution | Justify | Supported, ambiguous, invalid or unsupported decisions with provenance |
+| RIM (Reactive Intention Model) | Represent | Canonical, normalized intention model with evidence and unresolved diagnostics |
+| Construction Grammar | Determine admissible compositions | Typed, policy-preserving Pipeline Plan |
+| Construction Engine | Realize | Constructed, lazy RxJS workflow |
+| Verification Engine | Verify | Scenario results, checked obligations, diagnostics and remaining limitations |
+| RxJS Runtime | Execute | Observable workflow behavior after explicit connection |
 
 Three architectural subsystems:
 
-- **Understanding Engine:** Business Language → Semantic Grammar. What does the user mean?
-- **Intention Engine:** RIL → RIM. What behavior is required?
-- **Construction Engine:** RIM → Construction Grammar → RxJS workflow. How is that behavior realized?
+- **Understanding Engine:** Business Language → Reactive BDD → Semantic Grammar. What does the user mean, and what is not yet specified?
+- **Intention Engine:** RIL → evidence-based resolution → RIM. What behavior is required, and which evidence justifies each decision?
+- **Construction Engine:** RIM → Construction Grammar → Pipeline Plan → RxJS workflow. Which constructions preserve the required behavior?
 
-Verification spans every stage. The LLM interpretation is probabilistic; normalization, construction and applicable validation should be deterministic.
+Reactive Gherkin is a readable view of the typed behavioral specification, not a separate parser or second language implementation. The semantic vocabulary registry is shared across interpretation and resolution; the construction registry references it without duplicating semantic definitions.
+
+Verification and traceability span every stage. The LLM interpretation is probabilistic; normalization, supported resolution rules, construction and applicable validation should be deterministic. Unresolved required behavior blocks construction until clarified or explicitly accepted as a documented assumption. Failed checks block acceptance; finite tests do not establish universal correctness.
 
 | Technology | Responsibility |
 | --- | --- |
@@ -88,6 +108,51 @@ Extract and adapt relevant concepts and implementations into rxjs-agent rather t
 
 A constructed Observable describes a computation; execution occurs on connection. Preserve independent execution unless sharing is explicitly selected. Identify time sources, cancellation, concurrency, recovery, termination, subscription ownership and teardown. Separate domain functions and external effects from general construction rules. Surface behavior-changing ambiguities instead of silently resolving them.
 
+### ADR-007 — Reactive Behavioral Language adoption
+
+Adopt the following seven concepts from [rxjs-behavioral-language](https://github.com/hansschenker/rxjs-behavioral-language), as agreed on 2026-12-08. These enhance the existing M01–M09 roadmap, not add new milestones, packages or repositories.
+
+| Adopted concept | Architectural contract | Primary milestones |
+| --- | --- | --- |
+| Reactive BDD | Discover requirements by asking business-facing questions organized around topology and policy families. Capture rules and scenarios; identify missing policies. | M02, M09 |
+| Reactive Gherkin semantics | Feature = capability; Rule = behavioral requirement; Scenario = concrete trace; Given = context; When = stimulus; Then = observable consequence; And/But extend or constrain the clause. Render standard Gherkin from the typed AST. | M02, M03 |
+| Typed behavioral AST | Use domain symbols, typed clauses, scenarios and rules in the RIL TypeScript Embedded DSL. Separate authored behavior from resolved decisions; preserve business-domain independence. | M03 |
+| Evidence-based resolution | Resolve policies from context, stimuli and consequences; record references to supporting rules, scenarios and clauses. Return explicit ambiguity, conflict or unsupported diagnostics where evidence is insufficient. | M02, M04 |
+| Canonical vocabulary registry | Maintain one semantic registry for topology, family, strategy and parameterization; derive types and documentation where possible. Keep operator mappings in a separate construction registry referencing semantic strategy identifiers. | M01, M05 |
+| Pipeline Plan | Represent admissible construction decisions, typed stages, ports, dependencies and policies before constructing Observables. Validate global composition rather than merely selecting operators. | M06, M07 |
+| Traceability | Link business rules and scenario evidence to RIM decisions, plan stages, RxJS realizations and verification obligations. Preserve trace references throughout the workflow. | M02–M09 |
+
+#### Behavioral discovery and resolution
+
+The Agent asks what should happen in a business situation, not which operator should be selected. Use the existing vocabulary hierarchy and policy families to identify missing information about concurrency, coordination, timing, state, recovery, sharing and lifetime.
+
+For a new trigger arriving while work is active, distinguish evidence for overlap, replacement, waiting and ignoring. Do not infer an operator from isolated words such as "latest" or "together". In particular, suppressing obsolete results does not necessarily imply cancellation of the underlying computation. Distinguish the required domain-observable behavior from execution-level guarantees.
+
+Resolution must preserve alternatives when evidence is incomplete, distinguish inconsistent requirements from unsupported features, and record accepted assumptions with provenance. A proposed default is not automatically an accepted business requirement.
+
+#### Traceability contract
+
+```text
+Business Rule
+  -> Scenario / Clause Evidence
+  -> Topology / Family / Strategy / Parameterization
+  -> RIM Decision
+  -> Pipeline Plan Stage
+  -> RxJS Realization
+  -> Verification Obligation / Result
+```
+
+Use stable identifiers for rules, scenarios, clauses, decisions, plan stages and obligations. Keep trace metadata separate from normalized semantic identity: equivalent intentions may have distinct provenance. The Explorer should expose the trace so a user can inspect why a construction was selected, which assumptions were accepted and what was actually verified.
+
+#### Explicit non-goals
+
+- No separate Gherkin or EBNF parser, BDD engine, or competing Embedded DSL.
+- No keyword-to-operator shortcuts, silent behavior-changing defaults, or duplicate semantic registries.
+- No unconstrained LLM operator-chain generation in place of the Construction Engine.
+- No claim that passing individual scenarios proves general temporal correctness.
+
+Source: [Foundational Analysis](https://github.com/hansschenker/rxjs-behavioral-language/blob/main/docs/analysis.md) and [Typed DSL Specification](https://github.com/hansschenker/rxjs-behavioral-language/blob/main/docs/typed-dsl.md). The source repository credits Hans Schenker and Microsoft 365 Copilot (GPT-5 reasoning model) for the initial analysis and design. This adoption adapts the concepts to the existing RxJS Agent architecture; the source is a design draft rather than verified executable code.
+
 ## 4. Target implementation repository layout
 
 ```text
@@ -120,77 +185,77 @@ rxjs-agent/
 └── README.md
 ```
 
-This is the proposed target, not an audit of the existing implementation. Each package owns a public interface, implementation, specification and tests. Domain functions and adapters enter through typed boundaries.
+This is the proposed target, not an audit of the existing implementation. Each package owns a public interface, implementation, specification and tests. Domain functions and adapters enter through typed boundaries. Reactive BDD and diagnostics belong to semantic-grammar; typed behavioral AST and Gherkin rendering to ril; resolved decisions and provenance to rim; Pipeline Plan contracts to construction-grammar. Traceability is a cross-cutting contract, not a separate package. Refine exact module boundaries during the first vertical slice.
 
 ## 5. Roadmap — M01 through M09
 
 | Milestone | Deliverable | Objective |
 | --- | --- | --- |
-| M01 | Semantic Vocabulary | Define fundamental semantic elements and strategy vocabulary |
-| M02 | Semantic Grammar | Define relationships and interpret intentions |
-| M03 | RIL Embedded DSL | Formalize reactive intentions in TypeScript |
-| M04 | RIM | Normalize and represent reactive intentions |
-| M05 | Construction Vocabulary | Associate strategies with typed construction primitives |
-| M06 | Construction Grammar | Define valid composition rules |
-| M07 | Construction Engine | Construct RxJS workflows from validated RIM |
-| M08 | Verification Engine | Check types, invariants and temporal behavior |
-| M09 | RxJS Agent | Complete integrated intention-to-workflow system |
+| M01 | Semantic Vocabulary | Define canonical semantic registry and derive vocabulary types |
+| M02 | Semantic Grammar | Discover and interpret intentions using Reactive BDD and ambiguity diagnostics |
+| M03 | RIL Embedded DSL | Formalize intentions as typed behavioral AST and render Reactive Gherkin |
+| M04 | RIM | Normalize intentions and retain evidence-backed decisions and provenance |
+| M05 | Construction Vocabulary | Define admissible typed realizations referencing semantic registry |
+| M06 | Construction Grammar | Define composition rules and typed Pipeline Plan |
+| M07 | Construction Engine | Construct traceable RxJS workflows from validated Pipeline Plan |
+| M08 | Verification Engine | Derive scenario tests and check invariants and temporal obligations |
+| M09 | RxJS Agent | Integrate discovery, explanation, construction and verification |
 
 Milestone numbering expresses development focus, not a strict waterfall. Prototype RIL/RIM contracts together and begin verification at M01.
 
 ### M01 — Semantic Vocabulary
 
-Define source, trigger, value, condition, transformation, state, coordination, concurrency, timing, cancellation, lifetime, recovery, sharing and effect concepts.
+Define source, trigger, value, condition, transformation, state, coordination, concurrency, timing, cancellation, lifetime, recovery, sharing and effect concepts. Create the canonical semantic vocabulary registry using literal types and strategy-specific parameter schemas; derive family and strategy types from it where possible. Keep RxJS operator names out of the semantic registry.
 
-Acceptance: typed vocabulary, consistent terminology, representative scenarios and tests for supported alternatives.
+Acceptance: typed vocabulary, consistent terminology, representative scenarios and tests for supported alternatives. Test invalid family/strategy and parameter combinations; demonstrate that construction vocabulary references existing identifiers rather than redefining them.
 
 ### M02 — Semantic Grammar
 
-Define valid relationships between semantic elements. Distinguish explicit requirements, ambiguities and proposed defaults.
+Define valid relationships between semantic elements. Use Reactive BDD to elicit business rules and concrete scenarios through policy-family questions. Define Reactive Gherkin clause semantics and diagnostics. Distinguish explicit requirements, ambiguities, inconsistent requirements, unsupported features and proposed defaults.
 
-Acceptance: equivalent live-search expressions yield equivalent interpreted intentions; missing behavior-changing policies are surfaced.
+Acceptance: equivalent live-search expressions yield equivalent interpreted intentions. Given–When–Then scenarios identify context, stimulus and consequence. A requirement with unspecified concurrency returns alternatives and a business-facing question, not an operator choice. Preserve source references and scenario identifiers.
 
 ### M03 — RIL
 
-Create the TypeScript Embedded DSL with typed composition and strategy parameterization. Keep operator names outside the intention-facing language.
+Create the TypeScript Embedded DSL with typed domain symbols, behavioral clauses, scenarios, rules, composition and strategy parameterization. The typed behavioral AST is the canonical authored representation; keep authored behavior separate from resolved decisions and keep operator names outside the intention-facing language. Render Reactive Gherkin from that AST without a separate parser.
 
-Acceptance: valid expressions type-check, invalid relationships fail type-level tests, and generated/untrusted input has a runtime validation boundary.
+Acceptance: valid expressions type-check, invalid relationships fail type-level tests, and generated/untrusted input has a runtime validation boundary. Test context/stimulus/outcome clause classes and require at least one stimulus and consequence per scenario. Demonstrate readable Gherkin rendering without loss of supported behavioral meaning.
 
 ### M04 — RIM
 
-Define an inspectable canonical representation of topology, operations, policies, parameters and domain references. Normalize equivalent RIL expressions. Use typed identifiers and an explicit binding mechanism rather than assuming closures are serializable.
+Define an inspectable canonical representation of topology, operations, policies, parameters and domain references. Normalize equivalent RIL expressions. Resolve strategy decisions against supporting scenario evidence and retain stable rule/clause references, accepted assumptions and unresolved diagnostics. Use typed identifiers and an explicit binding mechanism rather than assuming closures are serializable.
 
-Acceptance: equivalent supported intentions normalize equivalently and unresolved ambiguities are represented or rejected.
+Acceptance: equivalent supported intentions normalize equivalently in behavior while retaining distinct provenance. Test all four concurrency outcomes, insufficient and conflicting evidence, and unsupported features. No required unresolved decision may silently become a concrete construction. Each resolved decision has traceable supporting evidence or an explicitly accepted assumption.
 
 ### M05 — Construction Vocabulary
 
-Define construction primitives, signatures and constraints. Start with concurrency strategies and extend to projection, selection, state, coordination, timing, recovery, sharing and lifetime.
+Define construction primitives, signatures and constraints in a construction registry referencing canonical semantic strategy identifiers. Start with concurrency strategies and extend to projection, selection, state, coordination, timing, recovery, sharing and lifetime. A strategy can admit multiple realizations depending on topology and parameterization.
 
-Acceptance: supported mappings are explicit, type-compatible and behaviorally tested; unsupported strategies produce diagnostics.
+Acceptance: supported mappings are explicit, type-compatible and behaviorally tested; unsupported strategies produce diagnostics. Invalid strategy/realization pairs are rejected, and semantic vocabulary does not depend on the construction registry.
 
 ### M06 — Construction Grammar
 
-Specify how construction primitives compose, including type compatibility, graph structure, ordering, lifecycle, cancellation, sharing and scheduling. A valid local operator is not necessarily a valid global construction.
+Specify how construction primitives compose, including type compatibility, graph structure, ordering, lifecycle, cancellation, sharing and scheduling. Introduce an inspectable typed Pipeline Plan containing stage identities, typed ports, dependencies, selected policies and admissible realizations linked to RIM decisions. A valid local operator is not necessarily a valid global construction.
 
-Acceptance: accept supported valid workflows, reject known invalid compositions and preserve required policies.
+Acceptance: accept supported valid workflows, reject known invalid compositions and preserve required policies. Validate graph dependencies, type compatibility and stage-level trace references; explicitly diagnose unsupported graph forms. A plan is inspectable before execution or construction of Observables.
 
 ### M07 — Construction Engine
 
-Transform validated RIM into a lazy RxJS workflow description. Resolve domain functions through an explicit binding boundary. Separate construction from connection and effects.
+Transform a validated RIM through the Construction Grammar into a validated Pipeline Plan, then realize the plan as a lazy RxJS workflow description. Resolve domain functions through an explicit binding boundary. Separate construction from connection and effects. Preserve stage-to-realization trace links.
 
-Acceptance: deterministically construct the Live Search workflow without implicit subscription; diagnose unsupported models.
+Acceptance: deterministically construct the Live Search workflow without implicit subscription; diagnose unsupported models and invalid plans. Given the same normalized model, selected realizations and domain bindings, construction preserves the same supported policy semantics. Inspect a realization back to its plan stage and source decision.
 
 ### M08 — Verification Engine
 
-Combine type checks, runtime validation, TestScheduler tests, property-based and model-based tests as appropriate. Draw on state-transition specifications and temporal obligations.
+Combine type checks, runtime validation, TestScheduler tests, property-based and model-based tests as appropriate. Derive representative test cases and obligations from typed behavioral scenarios, state-transition specifications and temporal requirements. Use domain-facing observations as independent behavioral expectations, not merely the selected operator as its own oracle.
 
-Acceptance: check representative cancellation, ordering, completion, error and sharing requirements; identify checked and unchecked obligations. Tests are evidence, not a universal proof.
+Acceptance: check representative cancellation, ordering, completion, error and sharing requirements; identify checked and unchecked obligations. Trace tests and results to originating requirements, including negative cases. Tests are evidence, not a universal proof.
 
 ### M09 — RxJS Agent
 
-Integrate interpretation, formalization, normalization, construction and verification. Show the interpreted intention, assumptions, RIM, construction and diagnostics in the Explorer. Keep execution an explicit boundary.
+Integrate Reactive BDD discovery, interpretation, formalization, evidence-based resolution, normalization, planning, construction and verification. Show business rules, rendered Reactive Gherkin, assumptions, evidence, RIM, Pipeline Plan, realization, trace links and diagnostics in the Explorer. Keep execution an explicit boundary.
 
-Acceptance: demonstrate the supported full path on multiple business scenarios, document scope and limitations, pass CI and release a coordinated version when ready.
+Acceptance: demonstrate the supported full path on multiple business scenarios, including an ambiguous intention that requires clarification before construction. Explain each selected realization back to the business rule and show verification evidence and limitations. Document scope, pass CI and release a coordinated version when ready.
 
 ## 6. Branch and milestone strategy
 
@@ -216,12 +281,43 @@ GitHub Milestones track **what we want to achieve**; branches track **what we ar
 
 | Stage | Representation |
 | --- | --- |
+| Reactive BDD | Clarify whether obsolete searches must be stopped or only their results suppressed; clarify timing, lifetime, recovery and sharing. |
 | Semantic Grammar | Trigger + dependent computation + latest-only strategy + effect |
-| RIL | Typed expression of the trigger, computation, policy and effect |
-| RIM | Dynamic 1→1 topology; concurrency family; onlyLatest strategy; source, computation and effect references |
+| RIL | Typed behavioral AST with rule, scenario, context, stimulus and consequence; Gherkin is its readable view |
+| Evidence-based resolution | Explicit supersession and obsolete-result rejection justify latest-only subscription behavior; record supporting clauses. |
+| RIM | Dynamic 1→1 topology; concurrency family; onlyLatest strategy; source, computation, effect and evidence references |
 | Construction Grammar | Select compatible construction and preserve lifecycle semantics |
-| RxJS | Compose a switchMap workflow |
-| Verification | On newer input, the earlier inner subscription ends and cannot forward subsequent values |
+| Pipeline Plan | Typed search-term source → latest-only computation stage → display sink; record stage/decision references. |
+| Construction Engine | Compose a switchMap workflow from the validated plan |
+| Verification | On newer input, the earlier inner subscription ends and cannot forward subsequent values; relate test results to the scenario. |
+
+### Business-readable scenario (rendered Reactive Gherkin)
+
+```gherkin
+Rule: A new search supersedes the previous search
+
+  Scenario: Search criteria change during an active search
+    Given a product search is in progress
+    When the customer changes the search criteria
+    Then a search using the new criteria starts
+    And the previous search is no longer needed
+    But results from the previous search are not accepted
+```
+
+For this slice, assume the business user explicitly confirms cancellation of the earlier subscription, rather than merely rejecting stale results. Aborting external work requires an adapter with the appropriate teardown.
+
+Example trace (illustrative identifiers, not implemented APIs):
+
+| Trace element | Identifier / decision |
+| --- | --- |
+| Rule | search.latest |
+| Scenario and clauses | search.supersession / active, newCriteria, startNew, supersede, rejectOld |
+| RIM decision | search.concurrency / onlyLatest |
+| Plan stage | search.performLatest |
+| Realization | switchMap with the typed search adapter |
+| Verification obligation | search.noStaleEmission / earlier inner unsubscribed on new trigger; no subsequent obsolete emissions |
+
+The same authored scenario can supply a virtual-time test of the observable result and subscription lifetime; passing it is evidence for that obligation, not proof of all possible event histories.
 
 Illustrative RIL syntax (proposed API, not implemented):
 
@@ -258,7 +354,7 @@ const connection = products$.subscribe({
 
 A new input unsubscribes the previous inner Observable. Aborting the actual underlying network request depends on the adapter's teardown. Example assumptions: immediate execution, no implicit sharing, source-driven timing, propagated errors and explicit disconnection. These are example policies, not universal Agent defaults.
 
-Use this slice early to validate RIL → RIM → Construction Grammar contracts.
+Use this slice early to validate RIL → evidence-based resolution → RIM → Construction Grammar → Pipeline Plan contracts. Add a complementary duplicate-checkout scenario to exercise ignore-while-busy, and an ambiguous order-processing requirement to verify that the Agent asks for clarification.
 
 ## 8. Existing knowledge repositories
 
@@ -274,6 +370,7 @@ Use this slice early to validate RIL → RIM → Construction Grammar contracts.
 | [rxjs-formal-way](https://github.com/hansschenker/rxjs-formal-way) | Formal behavior and composition | M06, M08 |
 | [rxjs-operator-mealy-tuples](https://github.com/hansschenker/rxjs-operator-mealy-tuples) | State transitions and actions | M05, M08 |
 | [rxjs-ltl](https://github.com/hansschenker/rxjs-ltl) | Temporal properties and obligations | M08 |
+| [rxjs-behavioral-language](https://github.com/hansschenker/rxjs-behavioral-language) | Reactive BDD, Reactive Gherkin semantics, typed behavioral AST, evidence-based resolution, canonical vocabulary registry, Pipeline Plan, traceability | M01–M09 |
 
 These are intended knowledge sources, not verified statements of implementation readiness or API compatibility.
 
@@ -282,7 +379,10 @@ These are intended knowledge sources, not verified statements of implementation 
 - [ ] Architectural responsibility and supported scope specified.
 - [ ] Functional, class-free TypeScript implementation and explicit typed contracts.
 - [ ] Unit, behavioral and applicable integration tests passing.
-- [ ] Representative business scenarios and examples included.
+- [ ] Representative business scenarios and examples included; typed scenarios and rendered Gherkin agree where applicable.
+- [ ] Semantic decisions reference evidence or explicitly accepted assumptions; unresolved required policies produce diagnostics.
+- [ ] Canonical vocabulary and admissible realization references remain consistent where applicable.
+- [ ] Pipeline Plan, realizations and verification obligations are traceable to business requirements where applicable.
 - [ ] Time, cancellation, lifecycle, errors and sharing documented where relevant.
 - [ ] VitePress documentation updated.
 - [ ] Pull request reviewed and CI passing.
@@ -313,13 +413,18 @@ These are planned implementation tools; rxjs-agent-plan remains documentation-on
 
 1. Inspect the existing rxjs-agent implementation and relevant knowledge repositories.
 2. Establish or adapt workspace and package boundaries without discarding existing work.
-3. Specify the shared vocabulary and minimal typed RIL/RIM contract for Live Search.
-4. Prototype the vertical slice and verify latest-only behavior with virtual-time tests.
-5. Refine contracts and proceed through M01/M02 in small reviewed increments.
+3. Specify the canonical semantic vocabulary and a minimal typed RIL behavioral AST for Live Search; render the scenario as Gherkin.
+4. Prototype evidence-based resolution, normalized RIM, a typed Pipeline Plan and a lazy construction; check latest-only behavior with virtual-time tests.
+5. Exercise ambiguity preservation and a duplicate-checkout scenario; demonstrate rule-to-verification traceability.
+6. Refine contracts and proceed through M01/M02 in small reviewed increments. Expand the supported strategies only after the minimal vertical slice is sound.
 
 ## 12. Guiding principle
 
 We are moving from operator-centric programming to intention-centric programming, and from descriptive knowledge to constructive, machine-actionable knowledge.
+
+**Discover → Interpret → Formalize → Justify → Represent → Plan → Realize → Verify → Execute.**
+
+Every RxJS construction must be traceable to a business intention, justified by behavioral evidence and supported by verification within the stated scope.
 
 **The LLM understands. TypeScript formalizes and constructs. RxJS executes. Verification establishes evidence against specified requirements.**
 
