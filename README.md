@@ -7,7 +7,7 @@
 **Planning baseline:** 2026-12-08  
 **Target runtime:** RxJS 7.8.2 · TypeScript  
 **Status:** Agreed architectural direction; this plan does not assert milestone completion.  
-**Revision:** The Composition of Reactive Behavior (ADR-010, 2026-12-08); retains the behavioral foundation of ADR-009.
+**Revision:** Completion of the Conceptual Foundations (ADR-011, 2026-12-12); retains ADR-009 and ADR-010.
 
 ## 1. Separation of planning and implementation
 
@@ -406,6 +406,33 @@ This decision adds no milestone, package or repository. It is an architectural c
 > Reactive Computations are verified and connected.
 
 **Learn the elements, not every compound. Understand the behavior, and let the operator emerge.**
+
+### ADR-011 — Completion of the Conceptual Foundations
+
+**Decision (2026-12-12):** Establish a dedicated Conceptual Foundations (CF) workstream in [rxjs-cf](https://github.com/hansschenker/rxjs-cf), approved by Hans Schenker. Consolidate the remaining system-level conceptual contracts for the RxJS Construction Engine (CSE), targeting RxJS 7.8.2. This is a complementary research workstream, not a renumbering or replacement of M01–M09.
+
+The goal of 100% conceptual foundations means reviewed and accepted conceptual closure for the declared CSE scope, not exhaustive correctness of all RxJS programs, complete operator coverage, or completed runtime implementation. The previous 90% estimate is qualitative, not a measured metric.
+
+| ID | Foundation | Deliverable and acceptance focus | Existing knowledge |
+| --- | --- | --- | --- |
+| CF-01 | Causality and Consistency | Distinguish time, order, causal identity and observation boundaries; define coherence requirements; explain the diamond glitch and conditional remedies; derive a consistency obligation. | [Flapjax](https://github.com/hansschenker/rxjs-inspired/blob/main/research/flapjax-2009.md), [First Principles](https://github.com/hansschenker/rxjs-from-first-principles) |
+| CF-02 | Reactive Composition Algebra | Consolidate conditional composition laws, preconditions, preserved observations and counterexamples; distinguish type compatibility from semantic compatibility. | [Topology and Policy Algebra](https://github.com/hansschenker/rxjs-topology-policy/blob/main/ALGEBRA.md), ADR-010 |
+| CF-03 | Global Workflow Semantics | Specify connected-machine state, action routing, initialization, reverse cancellation, dynamic connections, sharing, scheduling, ownership and reentrancy boundaries; distinguish supported macro-step scope from general execution. | [ROB-SN](https://github.com/hansschenker/rob-sn), [Formal Way M03](https://github.com/hansschenker/rxjs-formal-way/blob/main/docs/M03-COMPOSITIONAL-PIPELINES.md) |
+| CF-04 | Feedback and Control Theory | Distinguish recurrence, value feedback, subscription feedback and regulation; explain desired/actual state, delay, hysteresis, termination, stability assumptions and effects. | [Control Theory preview](https://github.com/hansschenker/rxjs-from-first-principles/blob/main/docs/guide/08-control.md) |
+| CF-05 | Semantic Equivalence | Define observational equivalence under explicit environment and observation assumptions; demonstrate valid substitution and a counterexample where identical values hide different lifecycle or timing. | [Topology and Policy Algebra](https://github.com/hansschenker/rxjs-topology-policy/blob/main/ALGEBRA.md), [Formal Way](https://github.com/hansschenker/rxjs-formal-way) |
+| CF-06 | Semantic Correctness and Verification | Define refinement and independent verification contracts from business intention to RIM, Pipeline Plan, realization and observed behavior; distinguish safety/liveness, finite evidence and proof. | [RxJS LTL](https://github.com/hansschenker/rxjs-ltl), [Reactive BDD](https://github.com/hansschenker/rxjs-bdd), this plan |
+
+**Common acceptance gate:** Each milestone must record intuition, terminology, scope, assumptions, a precise semantic contract, representative examples and counterexamples, verification obligations, CSE implications, provenance, limitations and explicit review/acceptance. Do not claim universal glitch freedom, stability, equivalence or correctness without sufficient evidence. Unsupported capabilities remain explicit. Initially all six gates are open; CF-01 is next.
+
+**Three complementary workstreams:**
+
+- CF — conceptual foundations and synthesis in rxjs-cf.
+- OP — operator knowledge in [rxjs-rag](https://github.com/hansschenker/rxjs-rag), [rxjs-rku](https://github.com/hansschenker/rxjs-rku) and [rxjs-ops](https://github.com/hansschenker/rxjs-ops).
+- RIL / CSE — typed intention, construction, integration and verification in [rxjs-ril](https://github.com/hansschenker/rxjs-ril) and [rxjs-cse](https://github.com/hansschenker/rxjs-cse).
+
+CF may proceed alongside bounded implementation and OP reviews. Each accepted CF contract informs the existing CSE milestones rather than introducing a competing runtime or vocabulary. The new repository is the home for CF analyses; specialized repositories retain authority for their models, implementations and evidence. Architecture adoption and acceptance decisions belong in this plan. The [RxJS Knowledge Web](https://github.com/hansschenker/rxjs-knowledge-web) links these responsibilities.
+
+**Next conceptual session:** CF-01 — Causality and Consistency, starting from the Flapjax research and reconverging dependency example.
 
 ## 4. Target implementation repository layout
 
