@@ -422,7 +422,7 @@ The goal of 100% conceptual foundations means reviewed and accepted conceptual c
 | CF-05 | Semantic Equivalence | Define observational equivalence under explicit environment and observation assumptions; demonstrate valid substitution and a counterexample where identical values hide different lifecycle or timing. | [Topology and Policy Algebra](https://github.com/hansschenker/rxjs-topology-policy/blob/main/ALGEBRA.md), [Formal Way](https://github.com/hansschenker/rxjs-formal-way) |
 | CF-06 | Semantic Correctness and Verification | Define refinement and independent verification contracts from business intention to RIM, Pipeline Plan, realization and observed behavior; distinguish safety/liveness, finite evidence and proof. | [RxJS LTL](https://github.com/hansschenker/rxjs-ltl), [Reactive BDD](https://github.com/hansschenker/rxjs-bdd), this plan |
 
-**Common acceptance gate:** Each milestone must record intuition, terminology, scope, assumptions, a precise semantic contract, representative examples and counterexamples, verification obligations, CSE implications, provenance, limitations and explicit review/acceptance. Do not claim universal glitch freedom, stability, equivalence or correctness without sufficient evidence. Unsupported capabilities remain explicit. Initially all six gates are open; CF-01 is next.
+**Common acceptance gate:** Each milestone must record intuition, terminology, scope, assumptions, a precise semantic contract, representative examples and counterexamples, verification obligations, CSE implications, provenance, limitations and explicit review/acceptance. Do not claim universal glitch freedom, stability, equivalence or correctness without sufficient evidence. Unsupported capabilities remain explicit. At workstream inception all six gates were open; subsequent acceptance and evidence are recorded below.
 
 **Three complementary workstreams:**
 
@@ -432,7 +432,9 @@ The goal of 100% conceptual foundations means reviewed and accepted conceptual c
 
 CF may proceed alongside bounded implementation and OP reviews. Each accepted CF contract informs the existing CSE milestones rather than introducing a competing runtime or vocabulary. The new repository is the home for CF analyses; specialized repositories retain authority for their models, implementations and evidence. Architecture adoption and acceptance decisions belong in this plan. The [RxJS Knowledge Web](https://github.com/hansschenker/rxjs-knowledge-web) links these responsibilities.
 
-**Next conceptual session:** CF-01 — Causality and Consistency, starting from the Flapjax research and reconverging dependency example.
+**CF progress — 2026-12-12:** CF-01, [Causality and Consistency](https://github.com/hansschenker/rxjs-cf/blob/main/docs/CF-01.md), was accepted by Hans Schenker within its declared conceptual scope. CF-02, [Reactive Composition Algebra](https://github.com/hansschenker/rxjs-cf/blob/main/docs/CF-02.md), is implemented; [combined CI](https://github.com/hansschenker/rxjs-cf/actions/runs/48949410116) passed all 54 named model/native groups including CF-01 regressions. CF-02 consolidates the 15 conditional M04 laws, their counterexamples, observation-level guards and the restricted finite-word cascade. Its law assessor returns review eligibility, not proof or automatic permission to rewrite. **One of six conceptual gates is closed; CF-02 awaits conceptual acceptance.** Candidate RIM metadata and Construction Grammar changes remain proposals until separately adopted.
+
+**Next conceptual session:** CF-02 review, followed by CF-03 — Global Workflow Semantics upon acceptance. The canonical milestone status and evidence live in [rxjs-cf](https://github.com/hansschenker/rxjs-cf).
 
 ## 4. Target implementation repository layout
 
